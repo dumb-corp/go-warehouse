@@ -9,17 +9,16 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func newUser(ctx context.Context, pool *pgxpool.Pool) error {
+func newUser(ctx context.Context, pool *pgxpool.Pool, password, email string) error {
 	name := "admin"
-	email := "admin@example.com"
-	password_hash, err := generateHashFromPassword("admin12345")
+	password_hash, err := generateHashFromPassword(password)
 	if err != nil {
 		return fmt.Errorf("generate hash for user: %v\n", err)
 	}
 	role := "admin"
 
 	if _, err = pool.Exec(ctx, `
-		INSERT INTO users (email, password_hash, name, role) 
+		INSERT INTO users (email, password_hash, name, role)
 		VALUES ($1, $2, $3, $4)
 		ON CONFLICT (email) DO NOTHING;`, email, password_hash, name, role); err != nil {
 		return fmt.Errorf("insert new user into db: %v\n", err)
@@ -29,12 +28,23 @@ func newUser(ctx context.Context, pool *pgxpool.Pool) error {
 }
 
 func main() {
-
 	ctx := context.Background()
 
 	jwtSecret := os.Getenv("JWT_SECRET")
 	if jwtSecret == "" {
-		fmt.Fprint(os.Stderr, "JWT_SECRET is required")
+		fmt.Fprint(os.Stderr, "JWT_SECRET is required\n")
+		os.Exit(1)
+	}
+
+	adminPassword := os.Getenv("ADMIN_PASSWORD")
+	if adminPassword == "" {
+		fmt.Fprint(os.Stderr, "ADMIN_PASSWORD is required\n")
+		os.Exit(1)
+	}
+
+	adminEmail := os.Getenv("ADMIN_EMAIL")
+	if adminEmail == "" {
+		fmt.Fprint(os.Stderr, "ADMIN_EMAIL is required\n")
 		os.Exit(1)
 	}
 
@@ -52,7 +62,7 @@ func main() {
 		fmt.Println("database connected successfully")
 	}
 
-	if err = newUser(ctx, pool); err != nil {
+	if err = newUser(ctx, pool, adminPassword, adminEmail); err != nil {
 		fmt.Fprintf(os.Stderr, "create new user: %v\n", err)
 	} else {
 		fmt.Println("user created successfully")
