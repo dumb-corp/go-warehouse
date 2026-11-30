@@ -65,7 +65,7 @@ func main() {
 	if err = newUser(ctx, pool, adminPassword, adminEmail); err != nil {
 		fmt.Fprintf(os.Stderr, "create new user: %v\n", err)
 	} else {
-		fmt.Println("user created successfully")
+		fmt.Println("admin created")
 	}
 
 	http.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
