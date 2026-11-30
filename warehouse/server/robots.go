@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"os"
 	"strings"
@@ -75,7 +76,7 @@ func robotsDataHandler(pool *pgxpool.Pool) http.HandlerFunc {
 		req.LastUpdate = req.LastUpdate.UTC()
 
 		robotStatus := checkRobotStatus(time.Now().UTC(), req.BatteryLevel)
-
+		batteryLevel := int(math.Ceil(float64(req.BatteryLevel)))
 		ctx := r.Context()
 		tx, err := pool.Begin(r.Context())
 		if err != nil {
@@ -95,7 +96,7 @@ func robotsDataHandler(pool *pgxpool.Pool) http.HandlerFunc {
 				current_zone = EXCLUDED.current_zone,
 				current_row = EXCLUDED.current_row,
 				current_shelf = EXCLUDED.current_shelf`,
-			req.ID, robotStatus, req.BatteryLevel, req.Location.Zone, req.Location.Row, req.Location.Shelf)
+			req.ID, robotStatus, batteryLevel, req.Location.Zone, req.Location.Row, req.Location.Shelf)
 
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "robot insert error: %v\n", err)
@@ -113,7 +114,7 @@ func robotsDataHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			}
 
 			_, err := tx.Exec(ctx, `
-			INSERT INTO inventory_history 
+			INSERT INTO inventory_history
 			(robot_id, product_id, quantity, zone, row_number, shelf_number, status, scanned_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
 				req.ID, s.ID, s.Quantity, req.Location.Zone, req.Location.Row, req.Location.Shelf, s.Status, req.LastUpdate)
 
