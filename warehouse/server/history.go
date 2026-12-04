@@ -69,24 +69,31 @@ func checkFilterStatus(status string) bool {
 	return validStatuses[status]
 }
 
+func parseDate(s string) (*time.Time, error) {
+	t, err := time.Parse("2006-01-02", s)
+	if err != nil {
+		return nil, errors.New("invalid parameter")
+	}
+	return &t, nil
+}
+
 func parseHistoryFilters(r *http.Request) (HistoryFilter, error) {
 	var f HistoryFilter
 	q := r.URL.Query()
 
+	var err error
 	if s := q.Get("from"); s != "" {
-		t, err := time.Parse("2006-01-02", s)
+		f.From, err = parseDate(s)
 		if err != nil {
 			return HistoryFilter{}, errors.New("invalid 'from' parameter")
 		}
-		f.From = &t
 	}
 
 	if s := q.Get("to"); s != "" {
-		t, err := time.Parse("2006-01-02", s)
+		f.To, err = parseDate(s)
 		if err != nil {
 			return HistoryFilter{}, errors.New("invalid 'to' parameter")
 		}
-		f.To = &t
 	}
 
 	if f.From != nil && f.To != nil && f.From.After(*f.To) {
