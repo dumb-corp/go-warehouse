@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"math"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 
@@ -55,7 +55,7 @@ func robotsDataHandler(pool *pgxpool.Pool) http.HandlerFunc {
 
 		var req RobotRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			fmt.Fprintf(os.Stderr, "json decode error: %v\n", err)
+			log.Printf("json decode error: %v", err)
 			http.Error(w, "error json data", http.StatusBadRequest)
 			return
 		}
@@ -80,7 +80,7 @@ func robotsDataHandler(pool *pgxpool.Pool) http.HandlerFunc {
 		ctx := r.Context()
 		tx, err := pool.Begin(r.Context())
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "create transaction error: %v\n", err)
+			log.Printf("create transaction error: %v", err)
 			http.Error(w, "db error", http.StatusInternalServerError)
 			return
 		}
@@ -99,7 +99,7 @@ func robotsDataHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			req.ID, robotStatus, batteryLevel, req.Location.Zone, req.Location.Row, req.Location.Shelf)
 
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "robot insert error: %v\n", err)
+			log.Printf("robot insert error: %v", err)
 			http.Error(w, "db error", http.StatusInternalServerError)
 			return
 		}
@@ -108,7 +108,7 @@ func robotsDataHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			ON CONFLICT (id) DO NOTHING`, s.ID, s.Name)
 
 			if err != nil {
-				fmt.Fprintf(os.Stderr, "product insert error: %v\n", err)
+				log.Printf("product insert error: %v", err)
 				http.Error(w, "db error", http.StatusInternalServerError)
 				return
 			}
@@ -119,14 +119,14 @@ func robotsDataHandler(pool *pgxpool.Pool) http.HandlerFunc {
 				req.ID, s.ID, s.Quantity, req.Location.Zone, req.Location.Row, req.Location.Shelf, s.Status, req.LastUpdate)
 
 			if err != nil {
-				fmt.Fprintf(os.Stderr, "inventory_history insert error: %v\n", err)
+				log.Printf("inventory_history insert error: %v", err)
 				http.Error(w, "db error", http.StatusInternalServerError)
 				return
 			}
 		}
 
 		if err := tx.Commit(r.Context()); err != nil {
-			fmt.Fprintf(os.Stderr, "commit transaction error: %v\n", err)
+			log.Printf("commit transaction error: %v", err)
 			http.Error(w, "db error", http.StatusInternalServerError)
 			return
 		}

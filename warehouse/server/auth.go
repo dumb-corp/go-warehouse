@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 
@@ -44,7 +44,7 @@ func generateToken(user UserResponse, secret []byte) (string, error) {
 func generateHashFromPassword(password string) (string, error) {
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
-		return "", fmt.Errorf("generate has error: %v", err)
+		return "", fmt.Errorf("generate has error: %w", err)
 	}
 
 	return string(hash), nil
@@ -64,7 +64,7 @@ func authMiddleware(secret []byte, next http.Handler) http.Handler {
 			jwt.WithValidMethods([]string{"HS256"}),
 		)
 		if err != nil || !token.Valid {
-			fmt.Fprintf(os.Stderr, "invalid or expired token: %v\n", err)
+			log.Printf("invalid or expired token: %v", err)
 			http.Error(w, "invalid or expired token", http.StatusUnauthorized)
 			return
 		}
@@ -88,7 +88,7 @@ func loginHandler(pool *pgxpool.Pool, jwtSecret string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req LoginRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			fmt.Fprintf(os.Stderr, "json error in login: %v\n", err)
+			log.Printf("json error in login: %v", err)
 			http.Error(w, "invaild json", http.StatusBadRequest)
 			return
 		}
@@ -108,7 +108,7 @@ func loginHandler(pool *pgxpool.Pool, jwtSecret string) http.HandlerFunc {
 				http.Error(w, "invalid credentials", http.StatusUnauthorized)
 				return
 			}
-			fmt.Fprintf(os.Stderr, "login query failed: %v\n", err)
+			log.Printf("login query failed: %v", err)
 			http.Error(w, "db error", http.StatusInternalServerError)
 			return
 		}
@@ -120,7 +120,7 @@ func loginHandler(pool *pgxpool.Pool, jwtSecret string) http.HandlerFunc {
 
 		token, err := generateToken(user, []byte(jwtSecret))
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "token generation failed: %v\n", err)
+			log.Printf("token generation failed: %v", err)
 			http.Error(w, "internal error", http.StatusInternalServerError)
 			return
 		}

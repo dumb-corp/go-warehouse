@@ -2,9 +2,8 @@ package main
 
 import (
 	"encoding/json"
-	"fmt"
+	"log"
 	"net/http"
-	"os"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -14,7 +13,7 @@ func dashboardCurrentHandler(pool *pgxpool.Pool) http.HandlerFunc {
 		scanRows, err := pool.Query(r.Context(), `SELECT COALESCE(h.robot_id, 'csv-import'), h.product_id, p.name, h.quantity, h.zone, COALESCE(h.status, ''), h.scanned_at
 		FROM inventory_history h JOIN products p ON p.id = h.product_id ORDER BY h.scanned_at DESC LIMIT 20`)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "dashboard select error: %v\n", err)
+			log.Printf("dashboard select error: %v", err)
 			http.Error(w, "db error", http.StatusInternalServerError)
 			return
 		}
@@ -31,14 +30,14 @@ func dashboardCurrentHandler(pool *pgxpool.Pool) http.HandlerFunc {
 				&s.Zone,
 				&s.Status,
 				&s.ScannedAt); err != nil {
-				fmt.Fprintf(os.Stderr, "current scan error: %v\n", err)
+				log.Printf("current scan error: %v", err)
 				http.Error(w, "db error", http.StatusInternalServerError)
 				return
 			}
 			scans = append(scans, s)
 		}
 		if err := scanRows.Err(); err != nil {
-			fmt.Fprintf(os.Stderr, "interating scans error: %v\n", err)
+			log.Printf("interating scans error: %v", err)
 			http.Error(w, "db error", http.StatusInternalServerError)
 			return
 		}
@@ -48,7 +47,7 @@ func dashboardCurrentHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			`SELECT id, battery_level, last_update, current_zone, current_row, current_shelf 
 			FROM robots`)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "dashboard select error: %v\n", err)
+			log.Printf("dashboard select error: %v", err)
 			http.Error(w, "db error", http.StatusInternalServerError)
 			return
 		}
@@ -64,7 +63,7 @@ func dashboardCurrentHandler(pool *pgxpool.Pool) http.HandlerFunc {
 				&robot.Location.Row,
 				&robot.Location.Shelf,
 			); err != nil {
-				fmt.Fprintf(os.Stderr, "robot scan error: %v\n", err)
+				log.Printf("robot scan error: %v", err)
 				http.Error(w, "db error", http.StatusInternalServerError)
 				return
 			}
@@ -72,7 +71,7 @@ func dashboardCurrentHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			robots = append(robots, robot)
 		}
 		if err := robotRows.Err(); err != nil {
-			fmt.Fprintf(os.Stderr, "interating robots error: %v\n", err)
+			log.Printf("interating robots error: %v", err)
 			http.Error(w, "db error", http.StatusInternalServerError)
 			return
 		}
@@ -81,7 +80,7 @@ func dashboardCurrentHandler(pool *pgxpool.Pool) http.HandlerFunc {
 		if err = pool.QueryRow(r.Context(),
 			`SELECT COUNT(*) FROM inventory_history WHERE scanned_at >= CURRENT_DATE`,
 		).Scan(&scansToday); err != nil {
-			fmt.Fprintf(os.Stderr, "count scans error: %v\n", err)
+			log.Printf("count scans error: %v", err)
 			http.Error(w, "db error", http.StatusInternalServerError)
 			return
 		}

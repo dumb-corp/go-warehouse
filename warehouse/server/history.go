@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -164,7 +164,7 @@ func historyHandler(pool *pgxpool.Pool) http.HandlerFunc {
 
 		historyRows, err := pool.Query(r.Context(), itemsQuery, args...)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "history query: %v", err)
+			log.Printf("history query: %v", err)
 			http.Error(w, "db error", http.StatusInternalServerError)
 			return
 		}
@@ -181,14 +181,14 @@ func historyHandler(pool *pgxpool.Pool) http.HandlerFunc {
 				&s.Zone,
 				&s.Status,
 				&s.ScannedAt); err != nil {
-				fmt.Fprintf(os.Stderr, "history history scan error: %v\n", err)
+				log.Printf("history history scan error: %v", err)
 				http.Error(w, "db error", http.StatusInternalServerError)
 				return
 			}
 			items = append(items, s)
 		}
 		if err := historyRows.Err(); err != nil {
-			fmt.Fprintf(os.Stderr, "interating history items error: %v\n", err)
+			log.Printf("interating history items error: %v", err)
 			http.Error(w, "db error", http.StatusInternalServerError)
 			return
 		}
@@ -197,7 +197,7 @@ func historyHandler(pool *pgxpool.Pool) http.HandlerFunc {
 
 		var total int
 		if err := pool.QueryRow(r.Context(), totalCountQuery, args...).Scan(&total); err != nil {
-			fmt.Fprintf(os.Stderr, "count filtered items error: %v\n", err)
+			log.Printf("count filtered items error: %v", err)
 			http.Error(w, "db error", http.StatusInternalServerError)
 			return
 		}
