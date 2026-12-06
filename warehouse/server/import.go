@@ -6,8 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -83,7 +83,7 @@ func parseRow(row []string, header []string, idx map[string]int, index int) (inv
 		case "quantity":
 			invRow.Quantity, err = strconv.Atoi(v)
 			if err != nil {
-				return inventoryRow{}, fmt.Errorf("line %d: quantity must be integer", index)
+				return inventoryRow{}, fmt.Errorf("line %d: quantity must be integer: %w", index, err)
 			}
 			if invRow.Quantity < 0 {
 				return inventoryRow{}, fmt.Errorf("line %d: quantity must be >= 0", index)
@@ -91,7 +91,7 @@ func parseRow(row []string, header []string, idx map[string]int, index int) (inv
 		case "date":
 			invRow.Date, err = time.Parse("2006-01-02", v)
 			if err != nil {
-				return inventoryRow{}, fmt.Errorf("line %d: invalid date format", index)
+				return inventoryRow{}, fmt.Errorf("line %d: invalid date format: %w", index, err)
 			}
 		case "row":
 			if v == "" {
@@ -99,7 +99,7 @@ func parseRow(row []string, header []string, idx map[string]int, index int) (inv
 			}
 			t, err := strconv.Atoi(v)
 			if err != nil {
-				return inventoryRow{}, fmt.Errorf("line %d: row must be integer", index)
+				return inventoryRow{}, fmt.Errorf("line %d: row must be integer: %w", index, err)
 			}
 			if t < 0 {
 				return inventoryRow{}, fmt.Errorf("line %d: row must be >= 0", index)
@@ -111,7 +111,7 @@ func parseRow(row []string, header []string, idx map[string]int, index int) (inv
 			}
 			t, err := strconv.Atoi(v)
 			if err != nil {
-				return inventoryRow{}, fmt.Errorf("line %d: shelf must be integer", index)
+				return inventoryRow{}, fmt.Errorf("line %d: shelf must be integer: %w", index, err)
 			}
 			if t < 0 {
 				return inventoryRow{}, fmt.Errorf("line %d: shelf must be >= 0", index)
@@ -215,7 +215,7 @@ func importHandler(pool *pgxpool.Pool) http.HandlerFunc {
 				http.Error(w, "file is empty", http.StatusBadRequest)
 				return
 			default:
-				fmt.Fprintf(os.Stderr, "processing csv file: %v\n", err)
+				log.Printf("processing csv file: %v", err)
 				http.Error(w, "internal server error", http.StatusInternalServerError)
 				return
 			}
@@ -225,7 +225,7 @@ func importHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			ctx := r.Context()
 			tx, err := pool.Begin(r.Context())
 			if err != nil {
-				fmt.Fprintf(os.Stderr, "create transaction error: %v\n", err)
+				log.Printf("create transaction error: %v", err)
 				http.Error(w, "db error", http.StatusInternalServerError)
 				return
 			}
@@ -236,7 +236,7 @@ func importHandler(pool *pgxpool.Pool) http.HandlerFunc {
 				ON CONFLICT (id) DO NOTHING`, row.ProductID, row.ProductName)
 
 				if err != nil {
-					fmt.Fprintf(os.Stderr, "import csv: product insert: %v\n", err)
+					log.Printf("import csv: product insert: %v", err)
 					http.Error(w, "db error", http.StatusInternalServerError)
 					return
 				}
@@ -247,14 +247,14 @@ func importHandler(pool *pgxpool.Pool) http.HandlerFunc {
 					row.ProductID, row.Quantity, row.Row, row.Shelf, row.Zone, row.Date)
 
 				if err != nil {
-					fmt.Fprintf(os.Stderr, "import csv: inventory_history insert: %v\n", err)
+					log.Printf("import csv: inventory_history insert: %v", err)
 					http.Error(w, "db error", http.StatusInternalServerError)
 					return
 				}
 			}
 
 			if err = tx.Commit(r.Context()); err != nil {
-				fmt.Fprintf(os.Stderr, "commit transaction error: %v\n", err)
+				log.Printf("commit transaction error: %v", err)
 				http.Error(w, "db error", http.StatusInternalServerError)
 				return
 			}

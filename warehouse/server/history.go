@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -69,24 +69,31 @@ func checkFilterStatus(status string) bool {
 	return validStatuses[status]
 }
 
+func parseDate(s string) (*time.Time, error) {
+	t, err := time.Parse("2006-01-02", s)
+	if err != nil {
+		return nil, errors.New("invalid parameter")
+	}
+	return &t, nil
+}
+
 func parseHistoryFilters(r *http.Request) (HistoryFilter, error) {
 	var f HistoryFilter
 	q := r.URL.Query()
 
+	var err error
 	if s := q.Get("from"); s != "" {
-		t, err := time.Parse("2006-01-02", s)
+		f.From, err = parseDate(s)
 		if err != nil {
 			return HistoryFilter{}, errors.New("invalid 'from' parameter")
 		}
-		f.From = &t
 	}
 
 	if s := q.Get("to"); s != "" {
-		t, err := time.Parse("2006-01-02", s)
+		f.To, err = parseDate(s)
 		if err != nil {
 			return HistoryFilter{}, errors.New("invalid 'to' parameter")
 		}
-		f.To = &t
 	}
 
 	if f.From != nil && f.To != nil && f.From.After(*f.To) {
@@ -157,7 +164,7 @@ func historyHandler(pool *pgxpool.Pool) http.HandlerFunc {
 
 		historyRows, err := pool.Query(r.Context(), itemsQuery, args...)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "history query: %v", err)
+			log.Printf("history query: %v", err)
 			http.Error(w, "db error", http.StatusInternalServerError)
 			return
 		}
@@ -174,14 +181,14 @@ func historyHandler(pool *pgxpool.Pool) http.HandlerFunc {
 				&s.Zone,
 				&s.Status,
 				&s.ScannedAt); err != nil {
-				fmt.Fprintf(os.Stderr, "history history scan error: %v\n", err)
+				log.Printf("history history scan error: %v", err)
 				http.Error(w, "db error", http.StatusInternalServerError)
 				return
 			}
 			items = append(items, s)
 		}
 		if err := historyRows.Err(); err != nil {
-			fmt.Fprintf(os.Stderr, "interating history items error: %v\n", err)
+			log.Printf("interating history items error: %v", err)
 			http.Error(w, "db error", http.StatusInternalServerError)
 			return
 		}
@@ -190,7 +197,7 @@ func historyHandler(pool *pgxpool.Pool) http.HandlerFunc {
 
 		var total int
 		if err := pool.QueryRow(r.Context(), totalCountQuery, args...).Scan(&total); err != nil {
-			fmt.Fprintf(os.Stderr, "count filtered items error: %v\n", err)
+			log.Printf("count filtered items error: %v", err)
 			http.Error(w, "db error", http.StatusInternalServerError)
 			return
 		}

@@ -4,8 +4,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
+	"math"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 
@@ -54,7 +55,7 @@ func robotsDataHandler(pool *pgxpool.Pool) http.HandlerFunc {
 
 		var req RobotRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			fmt.Fprintf(os.Stderr, "json decode error: %v\n", err)
+			log.Printf("json decode error: %v", err)
 			http.Error(w, "error json data", http.StatusBadRequest)
 			return
 		}
@@ -75,11 +76,11 @@ func robotsDataHandler(pool *pgxpool.Pool) http.HandlerFunc {
 		req.LastUpdate = req.LastUpdate.UTC()
 
 		robotStatus := checkRobotStatus(time.Now().UTC(), req.BatteryLevel)
-
+		batteryLevel := int(math.Ceil(float64(req.BatteryLevel)))
 		ctx := r.Context()
 		tx, err := pool.Begin(r.Context())
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "create transaction error: %v\n", err)
+			log.Printf("create transaction error: %v", err)
 			http.Error(w, "db error", http.StatusInternalServerError)
 			return
 		}
@@ -95,10 +96,10 @@ func robotsDataHandler(pool *pgxpool.Pool) http.HandlerFunc {
 				current_zone = EXCLUDED.current_zone,
 				current_row = EXCLUDED.current_row,
 				current_shelf = EXCLUDED.current_shelf`,
-			req.ID, robotStatus, req.BatteryLevel, req.Location.Zone, req.Location.Row, req.Location.Shelf)
+			req.ID, robotStatus, batteryLevel, req.Location.Zone, req.Location.Row, req.Location.Shelf)
 
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "robot insert error: %v\n", err)
+			log.Printf("robot insert error: %v", err)
 			http.Error(w, "db error", http.StatusInternalServerError)
 			return
 		}
@@ -107,25 +108,25 @@ func robotsDataHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			ON CONFLICT (id) DO NOTHING`, s.ID, s.Name)
 
 			if err != nil {
-				fmt.Fprintf(os.Stderr, "product insert error: %v\n", err)
+				log.Printf("product insert error: %v", err)
 				http.Error(w, "db error", http.StatusInternalServerError)
 				return
 			}
 
 			_, err := tx.Exec(ctx, `
-			INSERT INTO inventory_history 
+			INSERT INTO inventory_history
 			(robot_id, product_id, quantity, zone, row_number, shelf_number, status, scanned_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
 				req.ID, s.ID, s.Quantity, req.Location.Zone, req.Location.Row, req.Location.Shelf, s.Status, req.LastUpdate)
 
 			if err != nil {
-				fmt.Fprintf(os.Stderr, "inventory_history insert error: %v\n", err)
+				log.Printf("inventory_history insert error: %v", err)
 				http.Error(w, "db error", http.StatusInternalServerError)
 				return
 			}
 		}
 
 		if err := tx.Commit(r.Context()); err != nil {
-			fmt.Fprintf(os.Stderr, "commit transaction error: %v\n", err)
+			log.Printf("commit transaction error: %v", err)
 			http.Error(w, "db error", http.StatusInternalServerError)
 			return
 		}

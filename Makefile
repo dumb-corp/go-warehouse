@@ -1,7 +1,7 @@
 .PHONY: run up down test build run-build smoke
 
 run:
-	@set -a; . ./.env; set +a; go run ./warehouse/server
+	@set -a; . ./.env; set +a; go run ./cmd/server
 
 up:
 	docker compose up -d
@@ -13,7 +13,7 @@ test:
 	go test ./...
 
 build:
-	go build -o bin/server ./warehouse/server
+	go build -o bin/server ./cmd/server
 
 run-build:
 	@set -a; . ./dev.env; set +a; ./bin/server
