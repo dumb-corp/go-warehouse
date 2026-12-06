@@ -1,4 +1,4 @@
-module go-wharehouse
+module go-warehouse
 
 go 1.26.5
 
